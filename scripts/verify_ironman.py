@@ -168,11 +168,13 @@ def check_playset_conflicts(mod_rel_files: list[str], ci_mode: bool) -> None:
     con.close()
     assert len(mods) > 0, "No enabled mods found in 'Immersive' playset"
 
+    other_mods_checked = 0
     collisions: list[str] = []
     for name, dir_path in mods:
         mdir = pathlib.Path(dir_path)
-        if not mdir.is_dir():
+        if not mdir.is_dir() or mdir.resolve() == MOD_ROOT.resolve():
             continue
+        other_mods_checked += 1
         for f in mdir.rglob("*"):
             if not f.is_file():
                 continue
@@ -180,7 +182,7 @@ def check_playset_conflicts(mod_rel_files: list[str], ci_mode: bool) -> None:
             if rel in mod_set and rel not in ("descriptor.mod", "thumbnail.png"):
                 collisions.append(f"{rel} collides with '{name}'")
     assert not collisions, f"Playset collisions: {collisions}"
-    print(f"PASS Playset Conflict: 0 collisions across {len(mods)} enabled mods in 'Immersive'")
+    print(f"PASS Playset Conflict: 0 collisions across {other_mods_checked} other enabled mods in 'Immersive'")
 
 
 def read_dds_dims(path: pathlib.Path) -> tuple[int, int]:
