@@ -1,0 +1,7 @@
+﻿l_german:
+ PRODUCTION_EFFICIENCY: "£prod_eff  §CProduktionsleistung:§! $AMOUNT|H2%$"
+ PRODUCTION_EFFICIENCY_WITH_GAIN: "£prod_eff  §CProduktionseffizienz:§! $AMOUNT|H2%$ (§G$GAIN|H3%$§! pro Tag)"
+ PRODUCTION_EFFICIENCY_GAIN_BASE: "Täglicher Basisgewinn: §G$VAL|H3%$§!"
+ CONSTRUCTION_SPEED: "§YBaugeschwindigkeit:§! $SPEED|Y$"
+ CONSTRUCTION_REPAIR_LEVEL_COMPLETE: "§TTage bis Reparatur-Abschluss:§! §Y$TIME|H$§!"
+ CONSTRUCTION_REPAIR_ALL_LEVELS_COMPLETE: "§TTage bis Abschluss aller Reparaturen:§! §Y$TIME|H$§!"

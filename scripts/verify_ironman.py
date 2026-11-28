@@ -47,6 +47,27 @@ EXPECTED_BORDER_DIMS: dict[str, tuple[int, int]] = {
     "map/terrain/border_province_0.dds": (64, 32),
     "map/terrain/border_province_1.dds": (32, 16),
     "map/terrain/border_province_2.dds": (16, 8),
+    "map/terrain/border_state_0.dds": (128, 64),
+    "map/terrain/border_state_1.dds": (64, 32),
+    "map/terrain/border_state_2.dds": (32, 16),
+    "map/terrain/border_impassable_0.dds": (128, 64),
+    "map/terrain/border_impassable_1.dds": (64, 32),
+    "map/terrain/border_impassable_2.dds": (32, 16),
+    "map/terrain/border_sea_0.dds": (64, 32),
+    "map/terrain/border_sea_1.dds": (32, 16),
+    "map/terrain/border_sea_2.dds": (16, 8),
+    "map/terrain/border_sea_region_0.dds": (64, 32),
+    "map/terrain/border_sea_region_1.dds": (32, 16),
+    "map/terrain/border_sea_region_2.dds": (16, 8),
+}
+
+EXPECTED_IFACE_DDS_DIMS: dict[str, tuple[int, int]] = {
+    "gfx/interface/topbar/armyoverview_button.dds": (76, 38),
+    "gfx/interface/topbar/navyoverview_button.dds": (76, 38),
+    "gfx/interface/topbar/airoverview_button.dds": (76, 38),
+    "gfx/interface/topbar/speed_step.dds": (84, 10),
+    "gfx/interface/buildings/building_icon_strip.dds": (1426, 46),
+    "gfx/interface/resources_strip.dds": (189, 27),
 }
 
 
@@ -184,6 +205,7 @@ def check_dds_assets(ci_mode: bool) -> None:
 
     leaders_count = 0
     toolbar_count = 0
+    iface_count = 0
     terrain_count = 0
     for dds in dds_files:
         rel = dds.relative_to(MOD_ROOT).as_posix()
@@ -194,6 +216,10 @@ def check_dds_assets(ci_mode: bool) -> None:
         elif rel.startswith("gfx/interface/topbar/toolbar/"):
             assert (w, h) == (110, 41), f"{rel}: expected 110x41, got {w}x{h}"
             toolbar_count += 1
+        elif rel in EXPECTED_IFACE_DDS_DIMS:
+            ew, eh = EXPECTED_IFACE_DDS_DIMS[rel]
+            assert (w, h) == (ew, eh), f"{rel}: expected {ew}x{eh}, got {w}x{h}"
+            iface_count += 1
         elif rel.startswith("map/terrain/"):
             vanilla_dds = HOI4_ROOT / rel
             if not ci_mode and vanilla_dds.is_file():
@@ -203,9 +229,14 @@ def check_dds_assets(ci_mode: bool) -> None:
                 vw, vh = EXPECTED_BORDER_DIMS[rel]
             assert (w, h) == (vw, vh), f"{rel}: expected {vw}x{vh}, got {w}x{h}"
             terrain_count += 1
+        else:
+            raise AssertionError(f"Unexpected .dds path without dimension rule: {rel}")
+    assert iface_count == len(EXPECTED_IFACE_DDS_DIMS), (
+        f"Expected {len(EXPECTED_IFACE_DDS_DIMS)} interface DDS files, found {iface_count}"
+    )
     print(
         f"PASS DDS Validation: {leaders_count} portraits (156x210), "
-        f"{toolbar_count} toolbar buttons (110x41), {terrain_count} terrain borders"
+        f"{toolbar_count} toolbar buttons (110x41), {iface_count} UI icons, {terrain_count} terrain borders"
     )
 
 
@@ -225,7 +256,8 @@ def check_localisation() -> None:
 
 def check_gui_files() -> None:
     gui_files = sorted((MOD_ROOT / "interface").glob("*.gui"))
-    assert len(gui_files) == 15, f"Expected 15 .gui files, got {len(gui_files)}"
+    assert len(gui_files) >= 30, f"Expected >= 30 .gui files, got {len(gui_files)}"
+    assert not (MOD_ROOT / "interface/alerts.gui").exists(), "alerts.gui must NOT exist (CoP compatibility)"
     for gui in gui_files:
         text = gui.read_text(encoding="utf-8")
         opens = closes = 0
@@ -235,6 +267,16 @@ def check_gui_files() -> None:
             closes += code.count("}")
         assert opens == closes and opens > 0, f"{gui.name} brace mismatch ({opens} vs {closes})"
     print(f"PASS GUI Validation: {len(gui_files)} .gui files with balanced braces")
+
+
+def check_audio_files() -> None:
+    wav_files = sorted((MOD_ROOT / "sound").rglob("*.wav"))
+    assert len(wav_files) == 4, f"Expected 4 alert .wav files, got {len(wav_files)}"
+    for wav in wav_files:
+        hdr = wav.read_bytes()[:12]
+        assert len(hdr) == 12 and hdr[:4] == b"RIFF" and hdr[8:12] == b"WAVE", f"Invalid WAV header: {wav}"
+        assert wav.stat().st_size > 1024, f"WAV file suspiciously small: {wav}"
+    print(f"PASS Audio Validation: {len(wav_files)} alert .wav files valid RIFF/WAVE")
 
 
 def check_descriptors(ci_mode: bool) -> None:
@@ -269,6 +311,7 @@ def main() -> int:
     check_dds_assets(ci_mode)
     check_localisation()
     check_gui_files()
+    check_audio_files()
     check_descriptors(ci_mode)
     print("ALL CHECKS PASSED: 100% Ironman & Achievement compatible!")
     return 0

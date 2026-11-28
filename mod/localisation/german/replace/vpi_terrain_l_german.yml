@@ -1,0 +1,13 @@
+﻿l_german:
+ plains: "§GEbene§!"
+ forest: "§YWald§!"
+ hills: "§YHügel§!"
+ urban: "§OStadt§!"
+ marsh: "§OSumpf§!"
+ jungle: "§ODschungel§!"
+ mountain: "§RGebirge§!"
+ desert: "§RWüste§!"
+ MOVEMENT_COST: "Bewegungskosten auf diesem Geländetyp: §O×$VALUE|H$§!"
+ TERRAIN_COMBAT_WIDTH_COMB: "Gefechtsbreite: §C$VALUE|0Y$§! (Zusätzliche Angriffe: §C$ADD|0Y$§!)"
+ TERRAIN_COMBAT_WIDTH: "Gefechtsbreite: §C$VALUE|0Y$§!"
+ TERRAIN_ADDITIONAL_WIDTH: "Gefechtsbreite je zusätzliche Richtung: §C$VALUE|=0Y$§!"

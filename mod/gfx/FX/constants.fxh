@@ -47,7 +47,7 @@ static const float MAP_SPECULAR_WIDTH			= 15.0;
 // ------------------    TERRAIN        -------------------------
 // --------------------------------------------------------------
 static const float CITY_LIGHTS_TILING 			= 0.09103;
-static const float CITY_LIGHTS_INTENSITY 		= 5.5;
+static const float CITY_LIGHTS_INTENSITY 		= 6.5;
 static const float CITY_LIGHTS_BLOOM_FACTOR 	= 0.3;
 
 static const float TERRAIN_TILE_FREQ 			= 128.0f;
@@ -63,7 +63,7 @@ static const float MUD_NORMAL_CUTOFF 			= 10.982;
 static const float MUD_STRENGHTEN 				= 1.0;
 
 static const float 	SNOW_OPACITY_MIN			= 0.95f;
-static const float 	SNOW_OPACITY_MAX			= 0.2f;
+static const float 	SNOW_OPACITY_MAX			= 0.10f;
 static const float 	SNOW_CAM_MIN 				= 50.0f;
 static const float 	SNOW_CAM_MAX 				= 300.0f;
 static const float 	MUD_CAM_MIN 				= 50.0f;
@@ -90,7 +90,7 @@ static const float 	ICE_NOISE_TILING  			= 0.1f; //0.068f;
 static const float WATER_COLOR_LIGHTNESS = 0.5;
 static const float WATER_RIPPLE_EFFECT = 0.0025;
 
-static const float COLORMAP_OVERLAY_STRENGTH 	= 0.75f;
+static const float COLORMAP_OVERLAY_STRENGTH 	= 0.84f;
 static const float COLORMAP_MUD_OVERLAY_STRENGTH = 0.5f;
 
 static const float3 FAKE_CUBEMAP_COLOR 			= float3(0.0f, 0.0f, 0.0f);
@@ -221,15 +221,15 @@ static const float SEC_MAP_TILE = 6000.0f;
 // --------------------------------------------------------------
 
 static const float MAP_ARROW_SEL_BLINK_SPEED = 5.5f;
-static const float MAP_ARROW_SEL_BLINK_RANGE = 0.7f;
+static const float MAP_ARROW_SEL_BLINK_RANGE = 0.85f;
 static const float MAP_ARROW_NORMALS_STR_TERR = 0.0125f;
 static const float MAP_ARROW_NORMALS_STR_WATER = 0.08f;
 
 // --------------------------------------------------------------
 // ------------------    PARTICLES   ----------------------------
 // --------------------------------------------------------------
-static const float PARTICLE_FADE_START_DISTANCE = 100;
-static const float PARTICLE_FADE_STOP_DISTANCE = 350;
+static const float PARTICLE_FADE_START_DISTANCE = 80;
+static const float PARTICLE_FADE_STOP_DISTANCE = 220;
 
 // --------------------------------------------------------------
 // -------------    RIM LIGHT (PDXMESH)   -----------------------

@@ -16,6 +16,9 @@ HOI4_INTERFACE = HOI4_ROOT / "interface"
 MOD_INTERFACE = PROJECT_ROOT / "mod/interface"
 
 TARGET_FILES = [
+    "airwingreorganization.gui",
+    "battleplantools.gui",
+    "command_character_view.gui",
     "countryarmyview.gui",
     "countryconstructionsview.gui",
     "countrydecisionview.gui",
@@ -30,7 +33,23 @@ TARGET_FILES = [
     "countrystateview.gui",
     "countrytechnologyview.gui",
     "countrytradeview.gui",
+    "detailedwindows.gui",
     "divisiondesignerview.gui",
+    "equipmentdesignerview.gui",
+    "equipmentoverview.gui",
+    "frontendgamesetupview.gui",
+    "menubar.gui",
+    "nationalfocusview.gui",
+    "naval_strategic_region_view.gui",
+    "naviesview.gui",
+    "operationoverview.gui",
+    "peaceconferencewindow.gui",
+    "plane_designer_view.gui",
+    "popupwindow.gui",
+    "powerbalanceview.gui",
+    "strategicairview.gui",
+    "tank_designer_view.gui",
+    "unitview.gui",
 ]
 
 
