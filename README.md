@@ -1,39 +1,92 @@
-# Concert of Powers – Ironman Overhaul (HOI4 v1.20.*)
+# Konzert der Mächte: Ironclad — Porträts, Karte & UI (HOI4 v1.20.*)
+### Concert of Powers: Ironclad — Standalone Ironman Visuals & Companion Extension
 
-Eine 100 % Ironman- und Achievement-kompatible Vanilla+ Mod für **Hearts of Iron IV** (`Operation Postern v1.20.*`), optimiert für **2560×1440**, deutsche Spielsprache (`l_german`) und konfliktfreien Betrieb mit dem `Immersive`-Playset.
+> **100 % Ironman- & Achievement-kompatibel (`v1.0.0`)** — funktioniert sowohl **eigenständig (Standalone)** für Achievements als auch ohne jede Dateikollision als **Visual-Extension** für [**Konzert der Mächte (Concert of Powers)**](https://github.com/NotRin7/concert-of-powers-hoi4)!
+> Berührt **keine** Dateien aus `checksum_manifest.txt` (`common/`, `events/`, `history/`, `map/*.txt|*.map|*.bmp|*.csv`).
 
-## Features
+---
 
-- **UI & QoL (`mod/interface/`):** Schnellere Menü-Animationen (`animation_time = 90`), höherer Scroll-Faktor (`scroll_wheel_factor = 65`) und `smooth_scrolling = yes` in 15 zentralen Landes- und Divisionsfenstern.
-- **Karten-Optik & FPS-Boost (`mod/gfx/FX/`, `mod/map/terrain/`):** Reduzierter Distanz-Nebel (`FOG_MAX`), klarere Landes-/Provinzgrenzen bei Nacht, FOW und Zoom-Out sowie 1-Tap-Wasser-Heightmap-Sampling und gedämpfte Wasser-Blendung.
-- **Farbcodierte Toolbar-Buttons (`mod/gfx/interface/topbar/toolbar/`):** Alle 11 Topbar-Toolbar-Buttons (`110×41`, 2 Frames) mit abgestimmten Farbakzenten.
-- **Deutsche Warn-Tooltips (`mod/localisation/german/replace/vpi_alerts_l_german.yml`):** Farblich hervorgehobene Alerts (Seeinvasionen, Luftüberlegenheit, Nachschub, freie Fabriken, Forschung, Ressourcen, MIOs, ablaufende Entscheidungen).
-- **Porträts (`mod/gfx/leaders/`):** 17 Anführer-Porträts (`156×210`, unkomprimierte 32-Bit-DDS), darunter das Deutsche Kaiserreich (`Wilhelm II.`, `Wilhelm III.`, `Wilhelm IV.`, `August von Mackensen`, `Viktoria Luise` im Hirohito-DLC-Stil), `König Zog I.` (`ALB`, Original-Pose im Hirohito-DLC-Stil) sowie remasterte Hauptmächte 1936. **Kaiser Hirohito** (`JAP`) und **`GER_adolf_hitler`** bleiben bewusst unberührt (Vanilla bzw. externes Portrait-Pack).
+## 🇩🇪 Überblick & Alle Features
 
-## Struktur
+### 1. Porträts (`mod/gfx/leaders/`, `156×210` Uncompressed 32-Bit DDS)
+* **Neue DLC-Stil-Porträts (Hirohito-DLC-Look):**
+  * **König Zog I.** (`ALB`) — im hellen Studio-Stil anhand historischer Vorlage (inkl. vollständiger Mütze, Skanderbeg-Emblem, Ordenskette & Bruststernen).
+  * **Viktoria Luise** (`GER`) — im preußischen Husaren-Ornat mit Diadem.
+* **Deutsches Kaiserreich Remaster (`GER`):** Wilhelm II., Kronprinz Wilhelm III., Wilhelm IV. & August von Mackensen.
+* **Hauptmächte 1936 Remaster:** Benito Mussolini + Imperator Mussolini, Viktor Emanuel III., Stanley Baldwin, Neville Chamberlain, Winston Churchill, Pierre Laval, Édouard Daladier, Franklin D. Roosevelt, Josef Stalin, Konrad Adenauer.
+* **Bewusst unberührt:** **Kaiser Hirohito** (`JAP`, bleibt Vanilla) und **`GER_adolf_hitler`** (kompatibel mit externen Portrait-Packs wie *Alternative Portrait*).
 
-```text
-├── assets/portraits_raw/   # Custom PNG/JPG-Quellen (z. B. GER_victoria.jpg, ALB_king_zog.jpg)
-├── mod/                    # Reiner, vom Spiel geladener Mod-Ordner
-└── scripts/                # Reproduzierbare Build- & Ironman-Prüfskripte
-```
+### 2. UI & QoL-Overhaul (`mod/interface/`, abgeleitet aus `v1.20.1.0`)
+* **Snappy Menüs:** Verkürzt `animation_time` der 15 wichtigsten Landes- und Divisionsfenster (`countryconstructionsview.gui`, `countryproductionlineview.gui`, `divisiondesignerview.gui` usw.) von `300 ms` auf `90 ms`.
+* **Flüssigeres Scrollen:** Hebt `scroll_wheel_factor` (bei Werten `< 65`) auf `65` für deutlich schnelleres Scrollen in langen Bau- und Produktionslisten.
 
-## Build- & Prüfskripte (`scripts/`)
+### 3. Karten-Optik & FPS-Boost (`mod/gfx/FX/`, `mod/map/terrain/*.dds`)
+* **Karten- & Grenz-Tweaks (`constants.fxh`):** Reduzierter Distanz-Nebel (`FOG_MAX = 0.14f`), klarere Landesgrenzen beim Herauszoomen (`GB_OPACITY_FAR = 0.95f`), bei Nacht und unter Nebel des Krieges.
+* **Ruhigeres & schnelleres Wasser (`pdxwater.shader`):** 1-Tap-Heightmap-Sampling in `MultiSampleTexX` für höhere FPS auf Ozeanen sowie gedämpfte Blendung/Refraktion.
+* **Crisp Borders (`border_country_0..2.dds`, `border_province_0..2.dds`):** Kontrastreichere, schärfere Grenz-Texturen ohne `.bmp`-Modifikation.
 
-Alle Skripte nutzen standardmäßig `/home/gero/Games/Steam/steamapps/common/Hearts of Iron IV`, lassen sich aber per Umgebungsvariable `HOI4_ROOT` auf jeden beliebigen Installationspfad umleiten:
+### 4. Farbcodierte Toolbar & Deutsche Warn-Tooltips
+* **11 farbcodierte Topbar-Buttons (`mod/gfx/interface/topbar/toolbar/`):** Dezente metallische Farbakzente für Entscheidungen, Geheimdienst, Forschung, Diplomatie, Handel, Markt, Bauwesen, Produktion, Rekrutierung, Logistik & Stab.
+* **Klare deutsche Alerts (`mod/localisation/german/replace/vpi_alerts_l_german.yml`):** UTF-8-BOM-sichere Hervorhebung kritischer Meldungen (Seeinvasionen, Luftüberlegenheit, Nachschub, freie Fabriken, untätige Forschung, Ressourcen, MIOs, ablaufende Entscheidungen).
 
+---
+
+## 📦 Installation (Standalone & als Concert-of-Powers-Extension)
+
+### Option A: Per `git clone`
 ```bash
-HOI4_ROOT="/pfad/zu/Hearts of Iron IV" python3 scripts/verify_ironman.py
+git clone https://github.com/Geronimo1106/concert-of-powers-ironman-hoi4.git concert_of_powers_ironclad
+```
+Erstelle anschließend eine `.mod`-Datei in deinem Paradox-Mod-Ordner:
+* **Windows:** `%USERPROFILE%\Documents\Paradox Interactive\Hearts of Iron IV\mod\concert_of_powers_ironclad.mod`
+* **Linux (Native):** `~/.local/share/Paradox Interactive/Hearts of Iron IV/mod/concert_of_powers_ironclad.mod`
+* **Linux (Steam/Proton):** `~/.local/share/Steam/steamapps/compatdata/394360/pfx/drive_c/users/steamuser/Documents/Paradox Interactive/Hearts of Iron IV/mod/concert_of_powers_ironclad.mod`
+* **macOS:** `~/Documents/Paradox Interactive/Hearts of Iron IV/mod/concert_of_powers_ironclad.mod`
+
+Inhalt der `.mod`-Datei (Pfad anpassen):
+```text
+version="1.0.0"
+tags={
+	"Graphics"
+	"Utilities"
+	"Fixes"
+}
+name="Konzert der Mächte: Ironclad — Porträts, Karte & UI"
+picture="thumbnail.png"
+supported_version="1.20.*"
+path="/DEIN/PFAD/ZU/concert_of_powers_ironclad/mod"
 ```
 
-- `scripts/build_ui_tweaks.py` – Erzeugt die `.gui`-Tweaks aus den Vanilla-1.20-Dateien.
-- `scripts/build_crisp_borders.py` – Erzeugt geschärfte Grenz-`.dds`-Texturen aus Vanilla.
-- `scripts/build_colored_buttons.py` – Färbt die 11 Vanilla-Toolbar-Buttons ein.
-- `scripts/build_portraits.py` – Konvertiert Custom-Quellen aus `assets/portraits_raw/` bzw. remastert Vanilla-Porträts in `156×210`-DDS und baut `mod/thumbnail.png`.
-- `scripts/verify_ironman.py` – Prüft Checksum-Kompatibilität gegen `checksum_manifest.txt`, Playset-Konflikte, DDS-Formate, UTF-8-BOM-Localisation, GUI-Syntax und Descriptoren.
+### Option B: Im Paradox Launcher aktivieren
+1. **Standalone (Ironman / Achievements):** Nur **„Konzert der Mächte: Ironclad — Porträts, Karte & UI“** aktivieren und prüfen, dass der **grüne Achievement-Pokal** aktiv ist.
+2. **Als Extension zu Concert of Powers:** Einfach zusätzlich zu [**Konzert der Mächte**](https://github.com/NotRin7/concert-of-powers-hoi4) im selben Playset aktivieren (`0` Dateikonflikte).
 
-## Aktivierung im Paradox Launcher
+---
 
-1. Lokalen Descriptor `~/.local/share/Paradox Interactive/Hearts of Iron IV/mod/hoi4_vanilla_plus_ironman.mod` auf `path="<pfad-zum-repo>/mod"` setzen.
-2. Im Paradox Launcher die Mod **Vanilla+ Ironman Overhaul** im gewünschten Playset (z. B. **Immersive**) aktivieren.
-3. Beim Spielstart prüfen, dass neben Ironman der **grüne Pokal** für Achievements aktiv ist.
+## 🇬🇧 English Summary (`Concert of Powers: Ironclad`)
+
+**Concert of Powers: Ironclad (`v1.0.0`)** is a **100% Ironman- and Achievement-compatible** graphics, UI, shader, and portrait overhaul for *Hearts of Iron IV (v1.20.\*)* — built to work both **standalone** and as a zero-conflict **visual companion extension** for [NotRin7/concert-of-powers-hoi4](https://github.com/NotRin7/concert-of-powers-hoi4):
+* **Zero Checksum Touch:** Strictly avoids `common/`, `events/`, `history/`, and `map/*.txt|*.map|*.bmp|*.csv`.
+* **Portraits (`156×210` 32-bit uncompressed DDS):** Modern DLC-style portraits for *Victoria Louise* (`GER`) and *King Zog* (`ALB`), German Kaiserreich remasters, and 1936 major leaders (leaving *Emperor Hirohito* and *GER_adolf_hitler* untouched).
+* **Snappy UI & Faster Map:** 90 ms drawer animations, boosted scroll speed, crisp borders, reduced haze, and 1-tap water shader optimization.
+* **Color-Coded Topbar & German Alert Highlights:** Clean metallic tints on all 11 toolbar buttons and high-contrast German alert tooltips.
+
+---
+
+## 🛠️ Developer Build & CI Checks
+
+To rebuild generated mod files from a local Vanilla HOI4 installation (override install path via `HOI4_ROOT` if needed):
+```bash
+HOI4_ROOT="/path/to/Hearts of Iron IV" python3 scripts/build_ui_tweaks.py
+python3 scripts/build_crisp_borders.py
+python3 scripts/build_colored_buttons.py
+python3 scripts/build_portraits.py
+```
+To run full Ironman, Conflict, DDS, Localisation & GUI validation locally or in CI (no game install required):
+```bash
+python3 scripts/verify_ironman.py
+HOI4_CI_NO_GAME=1 python3 scripts/verify_ironman.py
+```
+
+## License
+Released under the [MIT License](LICENSE).

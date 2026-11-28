@@ -278,7 +278,7 @@ def build_thumbnail(portraits: dict[str, Image.Image]) -> None:
         "ITA_benito_mussolini",
         "GER_victoria",
         "GER_wilhelm_ii",
-        "ENG_winston_churchill",
+        "ALB_king_zog",
     ]
     pw, ph = 104, 140
     gap = 12
@@ -296,15 +296,15 @@ def build_thumbnail(portraits: dict[str, Image.Image]) -> None:
 
     # Crisp typography
     try:
-        font_lg = ImageFont.truetype("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", 32)
-        font_md = ImageFont.truetype("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", 22)
+        font_lg = ImageFont.truetype("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", 28)
+        font_md = ImageFont.truetype("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", 20)
         font_sm = ImageFont.truetype("/usr/share/fonts/TTF/DejaVuSans.ttf", 17)
     except OSError:
         font_lg = font_md = font_sm = ImageFont.load_default()
 
-    draw.text((size // 2, 68), "VANILLA+", fill=(235, 198, 110, 255), font=font_lg, anchor="mm")
-    draw.text((size // 2, 112), "IRONMAN OVERHAUL", fill=(238, 240, 242, 255), font=font_md, anchor="mm")
-    draw.text((size // 2, 378), "UI • SHADER • BORDERS • BUTTONS • PORTRAITS", fill=(185, 195, 205, 255), font=font_sm, anchor="mm")
+    draw.text((size // 2, 68), "KONZERT DER MÄCHTE", fill=(235, 198, 110, 255), font=font_lg, anchor="mm")
+    draw.text((size // 2, 112), "IRONCLAD • IRONMAN EDITION", fill=(238, 240, 242, 255), font=font_md, anchor="mm")
+    draw.text((size // 2, 378), "PORTRÄTS • KARTE • SHADER • UI", fill=(185, 195, 205, 255), font=font_sm, anchor="mm")
     draw.text((size // 2, 422), "100% ACHIEVEMENT KOMPATIBEL (v1.20.*)", fill=(120, 215, 145, 255), font=font_sm, anchor="mm")
 
     THUMBNAIL_PATH.parent.mkdir(parents=True, exist_ok=True)

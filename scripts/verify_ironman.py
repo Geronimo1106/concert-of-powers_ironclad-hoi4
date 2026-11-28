@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Automated Ironman, playset conflict, DDS, localisation, GUI, and descriptor verification."""
+"""Automated Ironman, playset/CoP conflict, DDS, localisation, GUI, and descriptor verification."""
 
+import argparse
 import codecs
 import os
 import pathlib
 import re
 import sqlite3
-import subprocess
+import struct
 import sys
 
 HOI4_ROOT = pathlib.Path(
@@ -17,6 +18,7 @@ HOI4_ROOT = pathlib.Path(
 )
 PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent
 MOD_ROOT = PROJECT_ROOT / "mod"
+COP_ROOT = PROJECT_ROOT.parent / "concert-of-powers-hoi4"
 LAUNCHER_MOD = (
     pathlib.Path.home()
     / ".local/share/Paradox Interactive/Hearts of Iron IV/mod/hoi4_vanilla_plus_ironman.mod"
@@ -25,6 +27,27 @@ LAUNCHER_DB = (
     pathlib.Path.home()
     / ".local/share/Paradox Interactive/Hearts of Iron IV/launcher-v2.sqlite"
 )
+
+# Fallback rules matching HOI4 v1.20 checksum_manifest.txt for CI without game install
+FALLBACK_MANIFEST_RULES: list[tuple[str, bool, str]] = [
+    ("common", True, ".txt"),
+    ("common", True, ".lua"),
+    ("events", True, ".txt"),
+    ("history", True, ".txt"),
+    ("map", True, ".txt"),
+    ("map", True, ".map"),
+    ("map", True, ".bmp"),
+    ("map", True, ".csv"),
+]
+
+EXPECTED_BORDER_DIMS: dict[str, tuple[int, int]] = {
+    "map/terrain/border_country_0.dds": (256, 128),
+    "map/terrain/border_country_1.dds": (128, 64),
+    "map/terrain/border_country_2.dds": (64, 32),
+    "map/terrain/border_province_0.dds": (64, 32),
+    "map/terrain/border_province_1.dds": (32, 16),
+    "map/terrain/border_province_2.dds": (16, 8),
+}
 
 
 def parse_checksum_manifest(path: pathlib.Path) -> list[tuple[str, bool, str]]:
@@ -59,8 +82,17 @@ def parse_checksum_manifest(path: pathlib.Path) -> list[tuple[str, bool, str]]:
     return rules
 
 
-def check_checksum_manifest() -> list[str]:
-    rules = parse_checksum_manifest(HOI4_ROOT / "checksum_manifest.txt")
+def check_checksum_manifest(ci_mode: bool) -> list[str]:
+    manifest_path = HOI4_ROOT / "checksum_manifest.txt"
+    if manifest_path.is_file():
+        rules = parse_checksum_manifest(manifest_path)
+        source_label = "checksum_manifest.txt"
+    elif ci_mode:
+        rules = FALLBACK_MANIFEST_RULES
+        source_label = "v1.20 fallback rules"
+    else:
+        raise AssertionError(f"Missing checksum_manifest.txt at {manifest_path}")
+
     violations: list[str] = []
     for p in sorted(MOD_ROOT.rglob("*")):
         if not p.is_file():
@@ -77,14 +109,28 @@ def check_checksum_manifest() -> list[str]:
                 if pathlib.PurePosixPath(rel).parent.as_posix() == dir_prefix:
                     violations.append(f"{rel} matches rule ({dir_prefix}, flat, {rule_ext})")
     assert not violations, f"Checksum manifest violations: {violations}"
-    print(f"PASS Checksum Manifest: 0 violations across {len(rules)} rules")
+    print(f"PASS Checksum Manifest ({source_label}): 0 violations across {len(rules)} rules")
     return [p.relative_to(MOD_ROOT).as_posix() for p in sorted(MOD_ROOT.rglob("*")) if p.is_file()]
 
 
-def check_playset_conflicts(mod_rel_files: list[str]) -> None:
-    if not LAUNCHER_DB.is_file():
-        print(f"SKIP Playset Conflict: launcher DB not found at {LAUNCHER_DB}")
+def check_playset_conflicts(mod_rel_files: list[str], ci_mode: bool) -> None:
+    mod_set = set(mod_rel_files)
+
+    if not ci_mode and COP_ROOT.is_dir():
+        cop_collisions = []
+        for f in COP_ROOT.rglob("*"):
+            if not f.is_file() or ".git" in f.parts:
+                continue
+            rel = f.relative_to(COP_ROOT).as_posix()
+            if rel in mod_set and rel not in ("descriptor.mod", "thumbnail.png"):
+                cop_collisions.append(rel)
+        assert not cop_collisions, f"Concert of Powers collisions: {cop_collisions}"
+        print("PASS Concert of Powers Extension: 0 file collisions")
+
+    if ci_mode or not LAUNCHER_DB.is_file():
+        print("SKIP Playset Conflict: CI mode or launcher DB not present")
         return
+
     con = sqlite3.connect(f"file:{LAUNCHER_DB}?mode=ro", uri=True)
     cur = con.cursor()
     cur.execute(
@@ -101,7 +147,6 @@ def check_playset_conflicts(mod_rel_files: list[str]) -> None:
     con.close()
     assert len(mods) > 0, "No enabled mods found in 'Immersive' playset"
 
-    mod_set = set(mod_rel_files)
     collisions: list[str] = []
     for name, dir_path in mods:
         mdir = pathlib.Path(dir_path)
@@ -117,13 +162,20 @@ def check_playset_conflicts(mod_rel_files: list[str]) -> None:
     print(f"PASS Playset Conflict: 0 collisions across {len(mods)} enabled mods in 'Immersive'")
 
 
-def identify_dims(path: pathlib.Path) -> tuple[int, int]:
-    out = subprocess.check_output(["magick", "identify", "-format", "%w %h", str(path)], text=True).strip()
-    w_s, h_s = out.split()
-    return int(w_s), int(h_s)
+def read_dds_dims(path: pathlib.Path) -> tuple[int, int]:
+    """Read pixel width & height directly from the 128-byte DDS header."""
+    header = path.read_bytes()[:128]
+    if len(header) < 128:
+        raise AssertionError(f"{path}: file smaller than 128-byte DDS header")
+    magic, size, _flags, height, width, _pitch, _depth, _mips = struct.unpack_from(
+        "<4sIIIIIII", header, 0
+    )
+    if magic != b"DDS " or size != 124:
+        raise AssertionError(f"{path}: invalid DDS header magic={magic!r}, size={size}")
+    return width, height
 
 
-def check_dds_assets() -> None:
+def check_dds_assets(ci_mode: bool) -> None:
     dds_files = sorted(MOD_ROOT.rglob("*.dds"))
     assert len(dds_files) > 0, "No .dds files found in mod/"
     hitler_file = MOD_ROOT / "gfx/leaders/GER/portrait_GER_adolf_hitler.dds"
@@ -135,7 +187,7 @@ def check_dds_assets() -> None:
     terrain_count = 0
     for dds in dds_files:
         rel = dds.relative_to(MOD_ROOT).as_posix()
-        w, h = identify_dims(dds)
+        w, h = read_dds_dims(dds)
         if rel.startswith("gfx/leaders/"):
             assert (w, h) == (156, 210), f"{rel}: expected 156x210, got {w}x{h}"
             leaders_count += 1
@@ -143,12 +195,17 @@ def check_dds_assets() -> None:
             assert (w, h) == (110, 41), f"{rel}: expected 110x41, got {w}x{h}"
             toolbar_count += 1
         elif rel.startswith("map/terrain/"):
-            vw, vh = identify_dims(HOI4_ROOT / rel)
+            vanilla_dds = HOI4_ROOT / rel
+            if not ci_mode and vanilla_dds.is_file():
+                vw, vh = read_dds_dims(vanilla_dds)
+            else:
+                assert rel in EXPECTED_BORDER_DIMS, f"Unexpected terrain DDS: {rel}"
+                vw, vh = EXPECTED_BORDER_DIMS[rel]
             assert (w, h) == (vw, vh), f"{rel}: expected {vw}x{vh}, got {w}x{h}"
             terrain_count += 1
     print(
         f"PASS DDS Validation: {leaders_count} portraits (156x210), "
-        f"{toolbar_count} toolbar buttons (110x41), {terrain_count} terrain borders (vanilla match)"
+        f"{toolbar_count} toolbar buttons (110x41), {terrain_count} terrain borders"
     )
 
 
@@ -180,16 +237,21 @@ def check_gui_files() -> None:
     print(f"PASS GUI Validation: {len(gui_files)} .gui files with balanced braces")
 
 
-def check_descriptors() -> None:
+def check_descriptors(ci_mode: bool) -> None:
     desc = MOD_ROOT / "descriptor.mod"
     thumb = MOD_ROOT / "thumbnail.png"
     assert desc.is_file(), f"Missing {desc}"
     assert thumb.is_file(), f"Missing {thumb}"
-    assert LAUNCHER_MOD.is_file(), f"Missing {LAUNCHER_MOD}"
 
     desc_txt = desc.read_text(encoding="utf-8")
-    lmod_txt = LAUNCHER_MOD.read_text(encoding="utf-8")
     assert 'supported_version="1.20.*"' in desc_txt
+
+    if ci_mode:
+        print("PASS Descriptors & Thumbnail: descriptor.mod and thumbnail.png valid (CI mode)")
+        return
+
+    assert LAUNCHER_MOD.is_file(), f"Missing {LAUNCHER_MOD}"
+    lmod_txt = LAUNCHER_MOD.read_text(encoding="utf-8")
     assert 'supported_version="1.20.*"' in lmod_txt
     m = re.search(r'^path="([^"]+)"$', lmod_txt, re.M)
     assert m and pathlib.Path(m.group(1)) == MOD_ROOT, f"Invalid path in {LAUNCHER_MOD}"
@@ -197,12 +259,17 @@ def check_descriptors() -> None:
 
 
 def main() -> int:
-    mod_rel_files = check_checksum_manifest()
-    check_playset_conflicts(mod_rel_files)
-    check_dds_assets()
+    parser = argparse.ArgumentParser(description="Verify Ironman compatibility and mod assets.")
+    parser.add_argument("--ci", action="store_true", help="Run without local HOI4 installation.")
+    args = parser.parse_args()
+    ci_mode = args.ci or os.environ.get("HOI4_CI_NO_GAME", "") == "1"
+
+    mod_rel_files = check_checksum_manifest(ci_mode)
+    check_playset_conflicts(mod_rel_files, ci_mode)
+    check_dds_assets(ci_mode)
     check_localisation()
     check_gui_files()
-    check_descriptors()
+    check_descriptors(ci_mode)
     print("ALL CHECKS PASSED: 100% Ironman & Achievement compatible!")
     return 0
 

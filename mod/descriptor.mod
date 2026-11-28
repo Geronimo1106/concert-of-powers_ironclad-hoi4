@@ -4,6 +4,6 @@ tags={
 	"Utilities"
 	"Fixes"
 }
-name="Vanilla+ Ironman Overhaul"
+name="Konzert der Mächte: Ironclad — Porträts, Karte & UI"
 picture="thumbnail.png"
 supported_version="1.20.*"
