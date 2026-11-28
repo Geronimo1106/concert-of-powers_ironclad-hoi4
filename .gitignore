@@ -1,0 +1,13 @@
+# Generated preview / comparison images
+assets/*_preview.png
+assets/*_compare.png
+assets/*_test.png
+assets/portraits_raw/*_photo*.jpg
+assets/portraits_raw/*_vanilla.png
+
+# Python / OS / editor
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+*.bak
