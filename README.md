@@ -40,7 +40,7 @@
 
 ### Option A: Per `git clone`
 ```bash
-git clone https://github.com/Geronimo1106/concert-of-powers-ironman-hoi4.git concert_of_powers_ironclad
+git clone https://github.com/Geronimo1106/concert-of-powers_ironclad-hoi4.git concert_of_powers_ironclad
 ```
 Erstelle anschließend eine `.mod`-Datei in deinem Paradox-Mod-Ordner:
 * **Windows:** `%USERPROFILE%\Documents\Paradox Interactive\Hearts of Iron IV\mod\concert_of_powers_ironclad.mod`
