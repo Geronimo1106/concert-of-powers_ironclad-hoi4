@@ -1,0 +1,68 @@
+name: Build & Publish Releases
+
+on:
+  push:
+    tags:
+      - "v*-ironman"
+      - "v*-cop"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version tag prefix (e.g. v1.1.0)"
+        required: true
+        default: "v1.1.0"
+        type: string
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Ironman & CoP Extension verification
+        env:
+          HOI4_CI_NO_GAME: "1"
+        run: python3 scripts/verify_ironman.py
+
+  release:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build release ZIP archives
+        run: python3 scripts/package_releases.py
+
+      - name: Publish Concert of Powers Extension release
+        if: github.event_name == 'workflow_dispatch' || endsWith(github.ref_name, '-cop')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && format('{0}-cop', inputs.version) || github.ref_name }}
+          name: ${{ format('Konzert der Mächte: Ironclad {0} — Concert of Powers Extension', github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name) }}
+          make_latest: false
+          generate_release_notes: true
+          files: dist/Ironclad_CoP_Extension.zip
+
+      - name: Publish 100% Ironman Standalone release
+        if: github.event_name == 'workflow_dispatch' || endsWith(github.ref_name, '-ironman')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && format('{0}-ironman', inputs.version) || github.ref_name }}
+          name: ${{ format('Konzert der Mächte: Ironclad {0} — 100% Ironman Standalone', github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name) }}
+          make_latest: true
+          generate_release_notes: true
+          files: dist/Ironclad_Ironman_Standalone.zip
