@@ -51,8 +51,8 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || endsWith(github.ref_name, '-cop')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event_name == 'workflow_dispatch' && format('{0}-cop', inputs.version) || github.ref_name }}
-          name: ${{ format('Konzert der Mächte: Ironclad {0} — Concert of Powers Extension', github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name) }}
+          tag_name: "${{ github.event_name == 'workflow_dispatch' && format('{0}-cop', inputs.version) || github.ref_name }}"
+          name: "${{ format('Konzert der Mächte: Ironclad {0} — Concert of Powers Extension', github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name) }}"
           make_latest: false
           generate_release_notes: true
           files: dist/Ironclad_CoP_Extension.zip
@@ -61,8 +61,8 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || endsWith(github.ref_name, '-ironman')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event_name == 'workflow_dispatch' && format('{0}-ironman', inputs.version) || github.ref_name }}
-          name: ${{ format('Konzert der Mächte: Ironclad {0} — 100% Ironman Standalone', github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name) }}
+          tag_name: "${{ github.event_name == 'workflow_dispatch' && format('{0}-ironman', inputs.version) || github.ref_name }}"
+          name: "${{ format('Konzert der Mächte: Ironclad {0} — 100% Ironman Standalone', github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name) }}"
           make_latest: true
           generate_release_notes: true
           files: dist/Ironclad_Ironman_Standalone.zip
