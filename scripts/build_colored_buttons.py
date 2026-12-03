@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Color-code the 11 HOI4 v1.20 topbar toolbar buttons cleanly while preserving metallic contrast."""
+"""Color-code the 11 HOI4 v1.20 toolbar buttons and optional CoP chancellery button."""
 
 import colorsys
 import os
 import pathlib
 import subprocess
 import tempfile
-from PIL import Image, ImageDraw
+from PIL import Image
 
 HOI4_ROOT = pathlib.Path(
     os.environ.get(
@@ -16,8 +16,9 @@ HOI4_ROOT = pathlib.Path(
 )
 PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent
 HOI4_TOOLBAR = HOI4_ROOT / "gfx/interface/topbar/toolbar"
-MOD_TOOLBAR = PROJECT_ROOT / "mod/gfx/interface/topbar/toolbar"
-PREVIEW_PATH = PROJECT_ROOT / "assets/buttons_preview.png"
+MOD_IFACE_GFX = PROJECT_ROOT / "mod/gfx/interface"
+MOD_TOOLBAR = MOD_IFACE_GFX / "topbar/toolbar"
+COP_EXT_IFACE_GFX = PROJECT_ROOT / "cop_extension/gfx/interface"
 
 # filename -> (target RGB tint, tint_strength, brightness_mult)
 BUTTON_TINTS: dict[str, tuple[tuple[int, int, int], float, float]] = {
@@ -34,8 +35,12 @@ BUTTON_TINTS: dict[str, tuple[tuple[int, int, int], float, float]] = {
     "staff_office_button.dds": ((215, 195, 95), 0.75, 1.06),
 }
 
+COP_CHANCELLERY_TINT: tuple[tuple[int, int, int], float, float] = ((65, 205, 185), 0.86, 1.10)
 
-def tint_button(img: Image.Image, target_rgb: tuple[int, int, int], strength: float, bright: float) -> Image.Image:
+
+def tint_button(
+    img: Image.Image, target_rgb: tuple[int, int, int], strength: float, bright: float
+) -> Image.Image:
     """Apply luminance-preserving metallic color tint to a 2-frame toolbar button."""
     rgba = img.convert("RGBA")
     px = rgba.load()
@@ -67,50 +72,69 @@ def tint_button(img: Image.Image, target_rgb: tuple[int, int, int], strength: fl
     return rgba
 
 
+def convert_button(
+    src: pathlib.Path,
+    dst: pathlib.Path,
+    rgb: tuple[int, int, int],
+    strength: float,
+    bright: float,
+    tmp: pathlib.Path,
+) -> None:
+    tmp_in = tmp / f"{src.stem}.in.png"
+    tmp_out = tmp / f"{src.stem}.out.png"
+    subprocess.run(["magick", str(src), str(tmp_in)], check=True)
+    tinted = tint_button(Image.open(tmp_in), rgb, strength, bright)
+    tinted.save(tmp_out)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        [
+            "magick",
+            str(tmp_out),
+            "-define",
+            "dds:compression=none",
+            "-define",
+            "dds:mipmaps=0",
+            str(dst),
+        ],
+        check=True,
+    )
+
+
+def resolve_cop_chancellery_src() -> pathlib.Path | None:
+    env_src = os.environ.get("COP_CHANCELLERY_SRC")
+    if env_src:
+        p = pathlib.Path(env_src)
+        if p.is_file():
+            return p
+    cop_root = pathlib.Path(
+        os.environ.get("COP_ROOT", str(PROJECT_ROOT.parent / "concert-of-powers-hoi4"))
+    )
+    candidate = cop_root / "gfx/interface/cop_topbar_chancellery.dds"
+    return candidate if candidate.is_file() else None
+
+
 def main() -> None:
     MOD_TOOLBAR.mkdir(parents=True, exist_ok=True)
-    PREVIEW_PATH.parent.mkdir(parents=True, exist_ok=True)
-
-    preview_rows: list[tuple[str, Image.Image]] = []
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = pathlib.Path(tmpdir)
         for name, (rgb, strength, bright) in BUTTON_TINTS.items():
-            src = HOI4_TOOLBAR / name
-            dst = MOD_TOOLBAR / name
-            tmp_in = tmp / f"{name}.in.png"
-            tmp_out = tmp / f"{name}.out.png"
-
-            subprocess.run(["magick", str(src), str(tmp_in)], check=True)
-            img = Image.open(tmp_in)
-            tinted = tint_button(img, rgb, strength, bright)
-            tinted.save(tmp_out)
-
-            subprocess.run(
-                [
-                    "magick",
-                    str(tmp_out),
-                    "-define",
-                    "dds:compression=none",
-                    "-define",
-                    "dds:mipmaps=0",
-                    str(dst),
-                ],
-                check=True,
-            )
-            preview_rows.append((name, tinted.copy()))
+            convert_button(HOI4_TOOLBAR / name, MOD_TOOLBAR / name, rgb, strength, bright, tmp)
             print(f"OK {name}")
 
-    # Build contact sheet for visual verification
-    sheet_w = 420
-    row_h = 49
-    sheet = Image.new("RGBA", (sheet_w, row_h * len(preview_rows) + 12), (24, 28, 32, 255))
-    draw = ImageDraw.Draw(sheet)
-    for idx, (name, btn) in enumerate(preview_rows):
-        y = 6 + idx * row_h
-        sheet.alpha_composite(btn, (10, y))
-        draw.text((132, y + 14), name, fill=(230, 235, 240, 255))
-    sheet.save(PREVIEW_PATH)
-    print(f"Preview written to {PREVIEW_PATH}")
+        cop_src = resolve_cop_chancellery_src()
+        if cop_src is not None:
+            rgb, strength, bright = COP_CHANCELLERY_TINT
+            convert_button(
+                cop_src,
+                COP_EXT_IFACE_GFX / "cop_topbar_chancellery.dds",
+                rgb,
+                strength,
+                bright,
+                tmp,
+            )
+            print("OK cop_topbar_chancellery.dds -> cop_extension/")
+        else:
+            print("SKIP cop_topbar_chancellery.dds (CoP source not found)")
 
 
 if __name__ == "__main__":

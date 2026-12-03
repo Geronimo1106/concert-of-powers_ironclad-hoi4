@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automated Ironman, playset/CoP conflict, DDS, localisation, GUI, and descriptor verification."""
+"""Automated Ironman, CoP Extension, playset conflict, DDS, loc, GUI, and audio verification."""
 
 import argparse
 import codecs
@@ -18,6 +18,7 @@ HOI4_ROOT = pathlib.Path(
 )
 PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent
 MOD_ROOT = PROJECT_ROOT / "mod"
+COP_EXT_ROOT = PROJECT_ROOT / "cop_extension"
 COP_ROOT = PROJECT_ROOT.parent / "concert-of-powers-hoi4"
 LAUNCHER_MOD = (
     pathlib.Path.home()
@@ -70,6 +71,18 @@ EXPECTED_IFACE_DDS_DIMS: dict[str, tuple[int, int]] = {
     "gfx/interface/resources_strip.dds": (189, 27),
 }
 
+COP_ONLY_FILES: set[str] = {
+    "gfx/interface/cop_topbar_chancellery.dds",
+}
+
+FORBIDDEN_COP_CORE_FILES: set[str] = {
+    "interface/alerts.gui",
+    "interface/frontendmainview.gui",
+    "interface/zz_eu_diplomacy.gui",
+    "interface/zz_eu_diplomacy.gfx",
+    "gfx/interface/topbar/background_extended.dds",
+}
+
 
 def parse_checksum_manifest(path: pathlib.Path) -> list[tuple[str, bool, str]]:
     """Parse checksum_manifest.txt into (dir_prefix, recursive, extension) rules."""
@@ -103,22 +116,16 @@ def parse_checksum_manifest(path: pathlib.Path) -> list[tuple[str, bool, str]]:
     return rules
 
 
-def check_checksum_manifest(ci_mode: bool) -> list[str]:
-    manifest_path = HOI4_ROOT / "checksum_manifest.txt"
-    if manifest_path.is_file():
-        rules = parse_checksum_manifest(manifest_path)
-        source_label = "checksum_manifest.txt"
-    elif ci_mode:
-        rules = FALLBACK_MANIFEST_RULES
-        source_label = "v1.20 fallback rules"
-    else:
-        raise AssertionError(f"Missing checksum_manifest.txt at {manifest_path}")
-
+def check_checksum_manifest_for_dir(
+    root: pathlib.Path, rules: list[tuple[str, bool, str]], label: str
+) -> list[str]:
     violations: list[str] = []
-    for p in sorted(MOD_ROOT.rglob("*")):
+    rel_files: list[str] = []
+    for p in sorted(root.rglob("*")):
         if not p.is_file():
             continue
-        rel = p.relative_to(MOD_ROOT).as_posix()
+        rel = p.relative_to(root).as_posix()
+        rel_files.append(rel)
         ext = p.suffix.lower()
         for dir_prefix, recursive, rule_ext in rules:
             if ext != rule_ext:
@@ -129,13 +136,43 @@ def check_checksum_manifest(ci_mode: bool) -> list[str]:
             else:
                 if pathlib.PurePosixPath(rel).parent.as_posix() == dir_prefix:
                     violations.append(f"{rel} matches rule ({dir_prefix}, flat, {rule_ext})")
-    assert not violations, f"Checksum manifest violations: {violations}"
-    print(f"PASS Checksum Manifest ({source_label}): 0 violations across {len(rules)} rules")
-    return [p.relative_to(MOD_ROOT).as_posix() for p in sorted(MOD_ROOT.rglob("*")) if p.is_file()]
+    assert not violations, f"{label} checksum manifest violations: {violations}"
+    return rel_files
 
 
-def check_playset_conflicts(mod_rel_files: list[str], ci_mode: bool) -> None:
+def check_checksum_manifest(ci_mode: bool) -> tuple[list[str], list[str]]:
+    manifest_path = HOI4_ROOT / "checksum_manifest.txt"
+    if manifest_path.is_file():
+        rules = parse_checksum_manifest(manifest_path)
+        source_label = "checksum_manifest.txt"
+    elif ci_mode:
+        rules = FALLBACK_MANIFEST_RULES
+        source_label = "v1.20 fallback rules"
+    else:
+        raise AssertionError(f"Missing checksum_manifest.txt at {manifest_path}")
+
+    mod_rel_files = check_checksum_manifest_for_dir(MOD_ROOT, rules, "mod/")
+    assert COP_EXT_ROOT.is_dir(), f"Missing CoP extension directory: {COP_EXT_ROOT}"
+    cop_ext_rel_files = check_checksum_manifest_for_dir(COP_EXT_ROOT, rules, "cop_extension/")
+    print(f"PASS Checksum Manifest ({source_label}): 0 violations in mod/ & cop_extension/")
+    return mod_rel_files, cop_ext_rel_files
+
+
+def check_conflicts(mod_rel_files: list[str], cop_ext_rel_files: list[str], ci_mode: bool) -> None:
     mod_set = set(mod_rel_files)
+    cop_ext_set = set(cop_ext_rel_files)
+
+    # Pure mod/ must NOT contain any CoP-only files or forbidden CoP core files
+    leaked_cop_only = sorted(mod_set & COP_ONLY_FILES)
+    assert not leaked_cop_only, f"CoP-only files leaked into pure Ironman mod/: {leaked_cop_only}"
+    forbidden_in_mod = sorted(mod_set & FORBIDDEN_COP_CORE_FILES)
+    assert not forbidden_in_mod, f"Forbidden CoP core files found in mod/: {forbidden_in_mod}"
+    forbidden_in_ext = sorted(cop_ext_set & FORBIDDEN_COP_CORE_FILES)
+    assert not forbidden_in_ext, f"Forbidden CoP core files found in cop_extension/: {forbidden_in_ext}"
+    print(
+        f"PASS Purity & Core Protection: 0 CoP-only files in mod/, "
+        f"0 protected CoP core files touched ({len(FORBIDDEN_COP_CORE_FILES)} guarded)"
+    )
 
     if not ci_mode and COP_ROOT.is_dir():
         cop_collisions = []
@@ -145,8 +182,8 @@ def check_playset_conflicts(mod_rel_files: list[str], ci_mode: bool) -> None:
             rel = f.relative_to(COP_ROOT).as_posix()
             if rel in mod_set and rel not in ("descriptor.mod", "thumbnail.png"):
                 cop_collisions.append(rel)
-        assert not cop_collisions, f"Concert of Powers collisions: {cop_collisions}"
-        print("PASS Concert of Powers Extension: 0 file collisions")
+        assert not cop_collisions, f"Pure mod/ collides with Concert of Powers: {cop_collisions}"
+        print("PASS Concert of Powers Compatibility: 0 collisions with pure mod/")
 
     if ci_mode or not LAUNCHER_DB.is_file():
         print("SKIP Playset Conflict: CI mode or launcher DB not present")
@@ -232,13 +269,20 @@ def check_dds_assets(ci_mode: bool) -> None:
             assert (w, h) == (vw, vh), f"{rel}: expected {vw}x{vh}, got {w}x{h}"
             terrain_count += 1
         else:
-            raise AssertionError(f"Unexpected .dds path without dimension rule: {rel}")
+            raise AssertionError(f"Unexpected .dds path in mod/: {rel}")
     assert iface_count == len(EXPECTED_IFACE_DDS_DIMS), (
         f"Expected {len(EXPECTED_IFACE_DDS_DIMS)} interface DDS files, found {iface_count}"
     )
+
+    chancellery_dds = COP_EXT_ROOT / "gfx/interface/cop_topbar_chancellery.dds"
+    assert chancellery_dds.is_file(), f"Missing CoP overlay texture: {chancellery_dds}"
+    cw, ch = read_dds_dims(chancellery_dds)
+    assert (cw, ch) == (110, 41), f"cop_topbar_chancellery.dds: expected 110x41, got {cw}x{ch}"
+
     print(
         f"PASS DDS Validation: {leaders_count} portraits (156x210), "
-        f"{toolbar_count} toolbar buttons (110x41), {iface_count} UI icons, {terrain_count} terrain borders"
+        f"{toolbar_count} toolbar buttons (110x41), {iface_count} UI icons, "
+        f"{terrain_count} terrain borders + CoP chancellery button (110x41)"
     )
 
 
@@ -283,15 +327,19 @@ def check_audio_files() -> None:
 
 def check_descriptors(ci_mode: bool) -> None:
     desc = MOD_ROOT / "descriptor.mod"
+    cop_desc = COP_EXT_ROOT / "descriptor.mod"
     thumb = MOD_ROOT / "thumbnail.png"
     assert desc.is_file(), f"Missing {desc}"
+    assert cop_desc.is_file(), f"Missing {cop_desc}"
     assert thumb.is_file(), f"Missing {thumb}"
 
-    desc_txt = desc.read_text(encoding="utf-8")
-    assert 'supported_version="1.20.*"' in desc_txt
+    assert 'supported_version="1.20.*"' in desc.read_text(encoding="utf-8")
+    cop_desc_txt = cop_desc.read_text(encoding="utf-8")
+    assert 'supported_version="1.20.*"' in cop_desc_txt
+    assert "dependencies=" in cop_desc_txt
 
     if ci_mode:
-        print("PASS Descriptors & Thumbnail: descriptor.mod and thumbnail.png valid (CI mode)")
+        print("PASS Descriptors & Thumbnail: mod/ & cop_extension/ descriptors + thumbnail.png valid (CI mode)")
         return
 
     assert LAUNCHER_MOD.is_file(), f"Missing {LAUNCHER_MOD}"
@@ -299,23 +347,23 @@ def check_descriptors(ci_mode: bool) -> None:
     assert 'supported_version="1.20.*"' in lmod_txt
     m = re.search(r'^path="([^"]+)"$', lmod_txt, re.M)
     assert m and pathlib.Path(m.group(1)) == MOD_ROOT, f"Invalid path in {LAUNCHER_MOD}"
-    print("PASS Descriptors & Thumbnail: descriptor.mod, launcher .mod path, and thumbnail.png valid")
+    print("PASS Descriptors & Thumbnail: mod/, cop_extension/, launcher .mod path, and thumbnail.png valid")
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Verify Ironman compatibility and mod assets.")
+    parser = argparse.ArgumentParser(description="Verify Ironman compatibility, CoP extension, and mod assets.")
     parser.add_argument("--ci", action="store_true", help="Run without local HOI4 installation.")
     args = parser.parse_args()
     ci_mode = args.ci or os.environ.get("HOI4_CI_NO_GAME", "") == "1"
 
-    mod_rel_files = check_checksum_manifest(ci_mode)
-    check_playset_conflicts(mod_rel_files, ci_mode)
+    mod_rel_files, cop_ext_rel_files = check_checksum_manifest(ci_mode)
+    check_conflicts(mod_rel_files, cop_ext_rel_files, ci_mode)
     check_dds_assets(ci_mode)
     check_localisation()
     check_gui_files()
     check_audio_files()
     check_descriptors(ci_mode)
-    print("ALL CHECKS PASSED: 100% Ironman & Achievement compatible!")
+    print("ALL CHECKS PASSED: Pure Ironman Standalone & Concert of Powers Extension verified!")
     return 0
 
 

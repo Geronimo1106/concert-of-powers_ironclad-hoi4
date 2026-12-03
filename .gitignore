@@ -5,6 +5,9 @@ assets/*_test.png
 assets/portraits_raw/*_photo*.jpg
 assets/portraits_raw/*_vanilla.png
 
+# Release build artifacts
+dist/
+
 # Python / OS / editor
 __pycache__/
 *.py[cod]
