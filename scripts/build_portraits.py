@@ -1,20 +1,16 @@
 #!/usr/bin/env python3
 """Remaster HOI4 v1.20 major leader portraits (with optional custom PNG/JPG overrides)."""
 
-import os
+import argparse
 import pathlib
 import subprocess
 import tempfile
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-HOI4_ROOT = pathlib.Path(
-    os.environ.get(
-        "HOI4_ROOT",
-        "/home/gero/Games/Steam/steamapps/common/Hearts of Iron IV",
-    )
-)
-PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent
+from _paths import PROJECT_ROOT, find_hoi4_root
+
+HOI4_ROOT = find_hoi4_root()
 RAW_DIR = PROJECT_ROOT / "assets/portraits_raw"
 MOD_ROOT = PROJECT_ROOT / "mod"
 PREVIEW_PATH = PROJECT_ROOT / "assets/portraits_preview.png"
@@ -312,6 +308,14 @@ def build_thumbnail(portraits: dict[str, Image.Image]) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Build HOI4 leader DDS portraits and thumbnail.")
+    parser.add_argument(
+        "--preview",
+        action="store_true",
+        help="Also render assets/portraits_preview.png contact sheet.",
+    )
+    args = parser.parse_args()
+
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     pairs: list[tuple[str, Image.Image, Image.Image]] = []
     remastered_map: dict[str, Image.Image] = {}
@@ -332,13 +336,15 @@ def main() -> None:
             for idx, mod_rel in enumerate(mod_rels):
                 save_dds_uncompressed(remastered, MOD_ROOT / mod_rel, tmpdir, f"{key}_{idx}")
 
-            pairs.append((key, vanilla_img, remastered))
+            if args.preview:
+                pairs.append((key, vanilla_img, remastered))
             remastered_map[key] = remastered
             print(f"OK {key} ({src_label}) -> {', '.join(mod_rels)}")
 
-    build_preview_sheet(pairs)
+    if args.preview:
+        build_preview_sheet(pairs)
+        print(f"Preview: {PREVIEW_PATH}")
     build_thumbnail(remastered_map)
-    print(f"Preview: {PREVIEW_PATH}")
     print(f"Thumbnail: {THUMBNAIL_PATH}")
 
 

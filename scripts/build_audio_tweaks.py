@@ -1,17 +1,11 @@
 #!/usr/bin/env python3
 """Enhance critical vanilla alert WAVs for clearer situational awareness without clipping."""
 
-import os
-import pathlib
 import subprocess
 
-HOI4_ROOT = pathlib.Path(
-    os.environ.get(
-        "HOI4_ROOT",
-        "/home/gero/Games/Steam/steamapps/common/Hearts of Iron IV",
-    )
-)
-PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent
+from _paths import PROJECT_ROOT, find_hoi4_root
+
+HOI4_ROOT = find_hoi4_root()
 HOI4_SOUND_MENU = HOI4_ROOT / "sound/menu"
 MOD_SOUND_MENU = PROJECT_ROOT / "mod/sound/menu"
 

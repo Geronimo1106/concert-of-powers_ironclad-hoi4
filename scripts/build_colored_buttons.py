@@ -8,13 +8,9 @@ import subprocess
 import tempfile
 from PIL import Image
 
-HOI4_ROOT = pathlib.Path(
-    os.environ.get(
-        "HOI4_ROOT",
-        "/home/gero/Games/Steam/steamapps/common/Hearts of Iron IV",
-    )
-)
-PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent
+from _paths import PROJECT_ROOT, find_hoi4_root
+
+HOI4_ROOT = find_hoi4_root()
 HOI4_TOOLBAR = HOI4_ROOT / "gfx/interface/topbar/toolbar"
 MOD_IFACE_GFX = PROJECT_ROOT / "mod/gfx/interface"
 MOD_TOOLBAR = MOD_IFACE_GFX / "topbar/toolbar"

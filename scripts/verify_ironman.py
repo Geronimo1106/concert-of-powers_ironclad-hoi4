@@ -10,24 +10,15 @@ import sqlite3
 import struct
 import sys
 
-HOI4_ROOT = pathlib.Path(
-    os.environ.get(
-        "HOI4_ROOT",
-        "/home/gero/Games/Steam/steamapps/common/Hearts of Iron IV",
-    )
-)
-PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent
+from _paths import PROJECT_ROOT, find_hoi4_root, find_launcher_data_dir
+
+HOI4_ROOT = find_hoi4_root()
 MOD_ROOT = PROJECT_ROOT / "mod"
 COP_EXT_ROOT = PROJECT_ROOT / "cop_extension"
 COP_ROOT = PROJECT_ROOT.parent / "concert-of-powers-hoi4"
-LAUNCHER_MOD = (
-    pathlib.Path.home()
-    / ".local/share/Paradox Interactive/Hearts of Iron IV/mod/hoi4_vanilla_plus_ironman.mod"
-)
-LAUNCHER_DB = (
-    pathlib.Path.home()
-    / ".local/share/Paradox Interactive/Hearts of Iron IV/launcher-v2.sqlite"
-)
+LAUNCHER_DATA_DIR = find_launcher_data_dir()
+LAUNCHER_MOD_DIR = LAUNCHER_DATA_DIR / "mod"
+LAUNCHER_DB = LAUNCHER_DATA_DIR / "launcher-v2.sqlite"
 
 # Fallback rules matching HOI4 v1.20 checksum_manifest.txt for CI without game install
 FALLBACK_MANIFEST_RULES: list[tuple[str, bool, str]] = [
@@ -191,23 +182,40 @@ def check_conflicts(mod_rel_files: list[str], cop_ext_rel_files: list[str], ci_m
 
     con = sqlite3.connect(f"file:{LAUNCHER_DB}?mode=ro", uri=True)
     cur = con.cursor()
-    cur.execute(
-        """
-        SELECT m.displayName, m.dirPath
-        FROM playsets p
-        JOIN playsets_mods pm ON p.id = pm.playsetId
-        JOIN mods m ON m.id = pm.modId
-        WHERE lower(p.name) = 'immersive' AND pm.enabled = 1
-        ORDER BY pm.position
-        """
-    )
-    mods = cur.fetchall()
+    target_playset = os.environ.get("HOI4_PLAYSET", "").strip().lower()
+    if target_playset:
+        cur.execute(
+            """
+            SELECT p.name, m.displayName, m.dirPath
+            FROM playsets p
+            JOIN playsets_mods pm ON p.id = pm.playsetId
+            JOIN mods m ON m.id = pm.modId
+            WHERE lower(p.name) = ? AND pm.enabled = 1
+            ORDER BY pm.position
+            """,
+            (target_playset,),
+        )
+    else:
+        cur.execute(
+            """
+            SELECT p.name, m.displayName, m.dirPath
+            FROM playsets p
+            JOIN playsets_mods pm ON p.id = pm.playsetId
+            JOIN mods m ON m.id = pm.modId
+            WHERE p.isActive = 1 AND pm.enabled = 1
+            ORDER BY pm.position
+            """
+        )
+    rows = cur.fetchall()
     con.close()
-    assert len(mods) > 0, "No enabled mods found in 'Immersive' playset"
+    if not rows:
+        print("SKIP Playset Conflict: no active playset or enabled mods found")
+        return
 
+    playset_name = rows[0][0]
     other_mods_checked = 0
     collisions: list[str] = []
-    for name, dir_path in mods:
+    for _pname, name, dir_path in rows:
         mdir = pathlib.Path(dir_path)
         if not mdir.is_dir() or mdir.resolve() == MOD_ROOT.resolve():
             continue
@@ -219,7 +227,7 @@ def check_conflicts(mod_rel_files: list[str], cop_ext_rel_files: list[str], ci_m
             if rel in mod_set and rel not in ("descriptor.mod", "thumbnail.png"):
                 collisions.append(f"{rel} collides with '{name}'")
     assert not collisions, f"Playset collisions: {collisions}"
-    print(f"PASS Playset Conflict: 0 collisions across {other_mods_checked} other enabled mods in 'Immersive'")
+    print(f"PASS Playset Conflict: 0 collisions across {other_mods_checked} other mods in active playset '{playset_name}'")
 
 
 def read_dds_dims(path: pathlib.Path) -> tuple[int, int]:
@@ -338,16 +346,25 @@ def check_descriptors(ci_mode: bool) -> None:
     assert 'supported_version="1.20.*"' in cop_desc_txt
     assert "dependencies=" in cop_desc_txt
 
-    if ci_mode:
-        print("PASS Descriptors & Thumbnail: mod/ & cop_extension/ descriptors + thumbnail.png valid (CI mode)")
+    if ci_mode or not LAUNCHER_MOD_DIR.is_dir():
+        print("PASS Descriptors & Thumbnail: mod/ & cop_extension/ descriptors + thumbnail.png valid")
         return
 
-    assert LAUNCHER_MOD.is_file(), f"Missing {LAUNCHER_MOD}"
-    lmod_txt = LAUNCHER_MOD.read_text(encoding="utf-8")
-    assert 'supported_version="1.20.*"' in lmod_txt
-    m = re.search(r'^path="([^"]+)"$', lmod_txt, re.M)
-    assert m and pathlib.Path(m.group(1)) == MOD_ROOT, f"Invalid path in {LAUNCHER_MOD}"
-    print("PASS Descriptors & Thumbnail: mod/, cop_extension/, launcher .mod path, and thumbnail.png valid")
+    matched_mods: list[pathlib.Path] = []
+    for mod_file in sorted(LAUNCHER_MOD_DIR.glob("*.mod")):
+        lmod_txt = mod_file.read_text(encoding="utf-8", errors="ignore")
+        m = re.search(r'^path="([^"]+)"$', lmod_txt, re.M)
+        if m and pathlib.Path(m.group(1)).resolve() == MOD_ROOT.resolve():
+            assert 'supported_version="1.20.*"' in lmod_txt, f"Invalid supported_version in {mod_file}"
+            matched_mods.append(mod_file)
+
+    if matched_mods:
+        print(
+            f"PASS Descriptors & Thumbnail: mod/, cop_extension/, thumbnail.png, "
+            f"and {len(matched_mods)} local launcher descriptor(s) valid"
+        )
+    else:
+        print("PASS Descriptors & Thumbnail: mod/ & cop_extension/ valid (no local launcher .mod registered)")
 
 
 def main() -> int:

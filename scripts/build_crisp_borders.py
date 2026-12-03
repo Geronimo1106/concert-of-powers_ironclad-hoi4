@@ -1,19 +1,14 @@
 #!/usr/bin/env python3
 """Generate all 18 crisp, high-contrast border .dds textures from HOI4 v1.20 vanilla files."""
 
-import os
 import pathlib
 import subprocess
 import tempfile
 from PIL import Image, ImageEnhance, ImageFilter
 
-HOI4_ROOT = pathlib.Path(
-    os.environ.get(
-        "HOI4_ROOT",
-        "/home/gero/Games/Steam/steamapps/common/Hearts of Iron IV",
-    )
-)
-PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent
+from _paths import PROJECT_ROOT, find_hoi4_root
+
+HOI4_ROOT = find_hoi4_root()
 HOI4_TERRAIN = HOI4_ROOT / "map/terrain"
 MOD_TERRAIN = PROJECT_ROOT / "mod/map/terrain"
 

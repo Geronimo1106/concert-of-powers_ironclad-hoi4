@@ -9,13 +9,9 @@ import tempfile
 import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter
 
-HOI4_ROOT = pathlib.Path(
-    os.environ.get(
-        "HOI4_ROOT",
-        "/home/gero/Games/Steam/steamapps/common/Hearts of Iron IV",
-    )
-)
-PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent
+from _paths import PROJECT_ROOT, find_hoi4_root
+
+HOI4_ROOT = find_hoi4_root()
 HOI4_IFACE_GFX = HOI4_ROOT / "gfx/interface"
 MOD_IFACE_GFX = PROJECT_ROOT / "mod/gfx/interface"
 
